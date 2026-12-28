@@ -20,7 +20,7 @@ textarea{width:100%;min-height:64px;margin:4px 0 10px;padding:10px;border-radius
 p{white-space:pre-wrap;overflow-wrap:anywhere}
 form{display:flex;gap:8px;margin:8px 0 0}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid #8883}
-nav button{flex:1;background:none;color:var(--mut);border-radius:0;padding:16px 0}nav button.on{color:var(--ac);font-weight:700}
+nav button{flex:1;background:none;color:var(--mut);border-radius:0;padding:16px 0;font-size:12px;min-width:0}nav button.on{color:var(--ac);font-weight:700}
 progress{width:100%;accent-color:var(--ac)}
 </style></head><body>
 <main id="app"></main><nav id="nav"></nav>
@@ -39,11 +39,15 @@ function adder(hint,fn){const i=el('input',{type:'text',placeholder:hint});retur
 function streak(h){let i=h.log[day()]?0:1,n=0;while(h.log[day(i)]){n++;i++}return n}
 const habitRow=(h,...x)=>check(!!h.log[day()],h.name+'  🔥'+streak(h),()=>{h.log[day()]?delete h.log[day()]:h.log[day()]=1;save()},...x);
 const toggle=t=>()=>{t.done=t.done?null:day();save()};
+const CATS={Friends:'👫',Office:'💼',Home:'🏠'};
+const taskRow=(t,tag)=>check(!!t.done,(tag&&t.cat?CATS[t.cat]+' ':'')+t.name,toggle(t),del(S.tasks,t));
+const listView=c=>()=>{const list=S.tasks.filter(t=>t.cat===c&&(!t.done||t.done===day()));
+ return[el('div',{className:'card'},el('b',{textContent:CATS[c]+' '+c+' के काम'}),...list.map(t=>taskRow(t)),adder('क्या याद रखना है…',v=>S.tasks.push({id:uid(),name:v,done:null,cat:c})))]};
 const views={
 Today(){const list=S.tasks.filter(t=>!t.done||t.done===day());
  const fix=S.notes?.[day(1)]?.fix?.trim();
  return[fix?el('div',{className:'card'},el('b',{textContent:'🎯 आज का सुधार'}),el('p',{textContent:fix})):'',el('div',{className:'card'},el('b',{textContent:'आदतें'}),...S.habits.map(h=>habitRow(h))),
- el('div',{className:'card'},el('b',{textContent:'आज के काम'}),...list.map(t=>check(!!t.done,t.name,toggle(t),del(S.tasks,t))),adder('नया काम…',v=>S.tasks.push({id:uid(),name:v,done:null})))]},
+ el('div',{className:'card'},el('b',{textContent:'आज के काम'}),...list.map(t=>taskRow(t,true)),adder('नया काम…',v=>S.tasks.push({id:uid(),name:v,done:null})))]},
 Habits(){return[el('div',{className:'card'},...S.habits.map(h=>habitRow(h,del(S.habits,h))),adder('नई आदत…',v=>S.habits.push({id:uid(),name:v,log:{}})))]},
 Dreams(){const cards=S.dreams.map(d=>{
  const st=d.steps.map(s=>{const t=S.tasks.find(t=>t.step===s.id);
@@ -52,6 +56,7 @@ Dreams(){const cards=S.dreams.map(d=>{
  return el('div',{className:'card'},el('div',{className:'row'},el('span',{},el('b',{textContent:d.name})),del(S.dreams,d)),
   el('progress',{max:d.steps.length||1,value:d.steps.filter(s=>s.done).length}),...st,adder('अगला छोटा step…',v=>d.steps.push({id:uid(),name:v,done:false})))});
  return[...cards,adder('नया सपना…',v=>S.dreams.push({id:uid(),name:v,steps:[]}))]},
+Friends:listView('Friends'),Office:listView('Office'),Home:listView('Home'),
 Review(){const today=day(),N=S.notes||={},n=N[today]||{};
  const fields=[['good','✅ आज क्या अच्छा हुआ?'],['bad','❌ क्या गलत हुआ, और क्यों?'],['fix','🎯 कल क्या सुधारूँगा?']];
  const missed=[...S.habits.filter(h=>!h.log[today]).map(h=>h.name),...S.tasks.filter(t=>!t.done).map(t=>t.name)];
