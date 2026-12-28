@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="hi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Day</title>
+<meta name="theme-color" content="#4f46e5">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f5f5fb;--card:#fff;--fg:#1c1b29;--mut:#6b6a7b;--ac:#4f46e5}
+@media(prefers-color-scheme:dark){:root{--bg:#121218;--card:#1e1e28;--fg:#eee;--mut:#9a99aa;--ac:#818cf8}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif;padding:16px 16px 90px;max-width:560px;margin:auto}
+h1{font-size:22px;margin:4px 0 2px}small{color:var(--mut)}
+.card{background:var(--card);border-radius:14px;padding:12px;margin:10px 0}
+.row{display:flex;align-items:center;gap:10px;padding:6px 0}.row span{flex:1;overflow-wrap:anywhere}
+.done{text-decoration:line-through;color:var(--mut)}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--ac)}
+input[type=text]{flex:1;min-width:0;padding:11px;border-radius:10px;border:1px solid #8884;background:var(--card);color:var(--fg);font-size:16px}
+button{border:0;border-radius:10px;padding:9px 12px;background:var(--ac);color:#fff;font-size:15px}
+button.lt{background:transparent;color:var(--mut);padding:6px}
+textarea{width:100%;min-height:64px;margin:4px 0 10px;padding:10px;border-radius:10px;border:1px solid #8884;background:var(--card);color:var(--fg);font:inherit}
+p{white-space:pre-wrap;overflow-wrap:anywhere}
+form{display:flex;gap:8px;margin:8px 0 0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid #8883}
+nav button{flex:1;background:none;color:var(--mut);border-radius:0;padding:16px 0}nav button.on{color:var(--ac);font-weight:700}
+progress{width:100%;accent-color:var(--ac)}
+</style></head><body>
+<main id="app"></main><nav id="nav"></nav>
+<script>
+const KEY='myday-v1';
+const day=(o=0)=>{const d=new Date();d.setDate(d.getDate()-o);return d.toLocaleDateString('en-CA')};
+let S={tasks:[],habits:[{id:1,name:'Meditation',log:{}}],dreams:[]};
+try{S=JSON.parse(localStorage.getItem(KEY))||S}catch(e){}
+let tab='Today';
+const uid=()=>Date.now()+Math.random();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Save नहीं हो पाया')}render()};
+function el(tag,props={},...kids){const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n}
+const del=(list,x,q=true)=>el('button',{className:'lt',textContent:'✕',ariaLabel:'Delete',onclick:()=>{if(!q||confirm('Delete करें?')){list.splice(list.indexOf(x),1);save()}}});
+const check=(on,text,fn,...extra)=>el('div',{className:'row'},el('input',{type:'checkbox',checked:on,onchange:fn}),el('span',{textContent:text,className:on?'done':''}),...extra);
+function adder(hint,fn){const i=el('input',{type:'text',placeholder:hint});return el('form',{onsubmit:e=>{e.preventDefault();const v=i.value.trim();if(v){fn(v);save()}}},i,el('button',{textContent:'+ Add'}))}
+function streak(h){let i=h.log[day()]?0:1,n=0;while(h.log[day(i)]){n++;i++}return n}
+const habitRow=(h,...x)=>check(!!h.log[day()],h.name+'  🔥'+streak(h),()=>{h.log[day()]?delete h.log[day()]:h.log[day()]=1;save()},...x);
+const toggle=t=>()=>{t.done=t.done?null:day();save()};
+const views={
+Today(){const list=S.tasks.filter(t=>!t.done||t.done===day());
+ const fix=S.notes?.[day(1)]?.fix?.trim();
+ return[fix?el('div',{className:'card'},el('b',{textContent:'🎯 आज का सुधार'}),el('p',{textContent:fix})):'',el('div',{className:'card'},el('b',{textContent:'आदतें'}),...S.habits.map(h=>habitRow(h))),
+ el('div',{className:'card'},el('b',{textContent:'आज के काम'}),...list.map(t=>check(!!t.done,t.name,toggle(t),del(S.tasks,t))),adder('नया काम…',v=>S.tasks.push({id:uid(),name:v,done:null})))]},
+Habits(){return[el('div',{className:'card'},...S.habits.map(h=>habitRow(h,del(S.habits,h))),adder('नई आदत…',v=>S.habits.push({id:uid(),name:v,log:{}})))]},
+Dreams(){const cards=S.dreams.map(d=>{
+ const st=d.steps.map(s=>{const t=S.tasks.find(t=>t.step===s.id);
+  return check(s.done,s.name,()=>{s.done=!s.done;if(t)t.done=s.done?day():null;save()},
+   !s.done&&!t?el('button',{textContent:'→ Today',onclick:()=>{S.tasks.push({id:uid(),name:s.name+' ('+d.name+')',done:null,step:s.id});save()}}):'',del(d.steps,s))});
+ return el('div',{className:'card'},el('div',{className:'row'},el('span',{},el('b',{textContent:d.name})),del(S.dreams,d)),
+  el('progress',{max:d.steps.length||1,value:d.steps.filter(s=>s.done).length}),...st,adder('अगला छोटा step…',v=>d.steps.push({id:uid(),name:v,done:false})))});
+ return[...cards,adder('नया सपना…',v=>S.dreams.push({id:uid(),name:v,steps:[]}))]},
+Review(){const today=day(),N=S.notes||={},n=N[today]||{};
+ const fields=[['good','✅ आज क्या अच्छा हुआ?'],['bad','❌ क्या गलत हुआ, और क्यों?'],['fix','🎯 कल क्या सुधारूँगा?']];
+ const missed=[...S.habits.filter(h=>!h.log[today]).map(h=>h.name),...S.tasks.filter(t=>!t.done).map(t=>t.name)];
+ const box=([k,label])=>[el('small',{textContent:label}),el('textarea',{value:n[k]||'',ariaLabel:label,oninput:e=>{(N[today]||=n)[k]=e.target.value;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(x){alert('Save नहीं हो पाया')}}})];
+ const past=Object.keys(N).filter(d=>d!==today&&fields.some(([k])=>N[d][k]?.trim())).sort().reverse()
+  .map(d=>el('details',{},el('summary',{textContent:new Date(d+'T00:00').toLocaleDateString('hi-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}),
+   ...fields.filter(([k])=>N[d][k]?.trim()).map(([k,l])=>el('p',{textContent:l+'\n'+N[d][k]}))));
+ const week=[0,1,2,3,4,5,6].map(i=>day(i));
+ const file=el('input',{type:'file',accept:'.json',hidden:true,onchange:async e=>{try{const d=JSON.parse(await e.target.files[0].text());
+  if(!['tasks','habits','dreams'].every(k=>Array.isArray(d[k])))throw 0;if(confirm('अभी का data बदल जाएगा। Restore करें?')){S=d;save()}}catch(x){alert('गलत backup file')}}});
+ return[el('div',{className:'card'},el('b',{textContent:'आज का review'}),el('p',{textContent:missed.length?'अभी बाकी:\n• '+missed.join('\n• '):'आज सब पूरा 🎉'}),...fields.flatMap(box),el('small',{textContent:'लिखते ही save होता है।'})),
+ el('div',{className:'card'},el('b',{textContent:'पुराने review'}),...(past.length?past:[el('p',{textContent:'अभी कोई पुराना review नहीं।'})])),
+ el('div',{className:'card'},el('b',{textContent:'पिछले 7 दिन'}),
+  el('p',{textContent:'पूरे हुए काम: '+S.tasks.filter(t=>week.includes(t.done)).length}),
+  ...S.habits.map(h=>el('p',{textContent:h.name+': '+week.filter(d=>h.log[d]).length+'/7'}))),
+ el('div',{className:'card'},el('b',{textContent:'Backup'}),el('p',{},el('small',{textContent:'Data सिर्फ़ इस phone में है। हफ़्ते में एक बार backup लें और Google Drive में रखें।'})),
+  el('button',{textContent:'Backup लें',onclick:()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'myday-'+day()+'.json'});a.click()}}),' ',
+  el('button',{textContent:'Restore',onclick:()=>file.click()}),file)]}
+};
+function render(){
+ document.getElementById('app').replaceChildren(el('h1',{textContent:tab}),el('small',{textContent:new Date().toLocaleDateString('hi-IN',{weekday:'long',day:'numeric',month:'long'})}),...views[tab]());
+ document.getElementById('nav').replaceChildren(...Object.keys(views).map(k=>el('button',{textContent:k,className:k===tab?'on':'',onclick:()=>{tab=k;render()}})));
+}
+render();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!document.activeElement.matches('input[type=text],textarea'))render()});
+navigator.storage?.persist?.();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
